@@ -1,0 +1,1 @@
+{"version":3,"file":"peripheral.d.ts","sourceRoot":"","sources":["../src/peripheral.ts"],"names":[],"mappings":"AAGA,MAAM,MAAM,iBAAiB,GAAG,MAAM,CAAC,MAAM,EAAE,OAAO,CAAC,CAAC;AAExD,eAAO,MAAM,UAAU;IACrB,iFAAiF;IAC3E,UAAU,IAAI,OAAO,CAAC,iBAAiB,CAAC;IAS9C,iFAAiF;IAC3E,WAAW,UAAU,iBAAiB,GAAG,OAAO,CAAC,iBAAiB,CAAC;CAW1E,CAAC"}
