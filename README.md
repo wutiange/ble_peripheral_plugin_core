@@ -10,7 +10,7 @@ Plugins record the version they were built with in
 ## Install
 
 ```bash
-npm install "git+https://github.com/wutiange/ble_peripheral_plugin_core.git#v0.4.0"
+npm install "git+https://github.com/wutiange/ble_peripheral_plugin_core.git#v0.4.1"
 ```
 
 ## Generated GATT API
@@ -121,6 +121,29 @@ export function dispose() {
 The WebUI creates a `PluginContext`, installs it before importing the plugin, and
 keeps it alive while the plugin is active. Closing the plugin page does not stop
 the plugin runtime.
+
+## Package a plugin
+
+Build the plugin first, then run the CLI from its directory:
+
+```bash
+npm run build
+npx @ble-peripheral/plugin-core package
+```
+
+The command creates `<plugin-directory-name>.zip` containing `plugin.json`,
+`profile.json`, `README.md`, the built `web/` assets, and `SHA256SUMS`. Optional
+arguments:
+
+```bash
+npx @ble-peripheral/plugin-core package --output custom-name.zip
+npx @ble-peripheral/plugin-core package --use-repository-version
+```
+
+`--use-repository-version` reads the nearest ancestor `version.json`, sets the
+ZIP manifest version to its `version`, and verifies its `pluginCoreVersion`
+matches the installed `plugin-core` package. Without it, `plugin.json.version`
+must match `package.json.version`.
 
 ## Connection context
 

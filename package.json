@@ -1,6 +1,6 @@
 {
   "name": "@ble-peripheral/plugin-core",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Generated GATT singleton and connection context for BLE peripheral web plugins",
   "repository": {
     "type": "git",
@@ -12,6 +12,7 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
+    "plugin-core": "./scripts/plugin-core.mjs",
     "generate-ble-gatt": "./scripts/generate-gatt-api.mjs"
   },
   "exports": {
@@ -30,6 +31,9 @@
     "build": "tsc -p tsconfig.json",
     "check": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2"
   },
   "devDependencies": {
     "typescript": "~7.0.2"
