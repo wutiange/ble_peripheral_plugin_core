@@ -12,7 +12,7 @@ Plugins record the version they were built with in
 ## Install
 
 ```bash
-npm install "git+https://github.com/wutiange/ble_peripheral_plugin_core.git#v0.5.0"
+npm install "git+https://github.com/wutiange/ble_peripheral_plugin_core.git#v0.5.1"
 ```
 
 ## Generated GATT API
@@ -158,9 +158,9 @@ npm run build
 npx @ble-peripheral/plugin-core package
 ```
 
-The command creates `<plugin-directory-name>.zip` containing `plugin.json`,
-`profile.json`, `README.md`, optional `README.en.md`, the built `web/` assets,
-and `SHA256SUMS`. Optional arguments:
+The command creates `<plugin-directory-name>.zip` containing only `plugin.json`,
+`profile.json`, the built `web/` assets, and `SHA256SUMS`. README documentation
+is never packaged. Optional arguments:
 
 ```bash
 npx @ble-peripheral/plugin-core package --output custom-name.zip
@@ -174,9 +174,9 @@ must match `package.json.version`.
 
 Before packaging, the CLI validates package versions, manifest identity and
 runtime metadata, a non-empty build file at `runtime.entry`, an object-valued
-`profile.json`, required `README.md`, and `dist/plugin.js`. If the optional
-`README.en.md` exists, it is included in the archive and covered by
-`SHA256SUMS`.
+`profile.json`, and `dist/plugin.js`. Source-tree `README.md` and
+`README.en.md` are repository documentation only and are excluded from the
+archive and `SHA256SUMS`.
 
 ## Connection context
 

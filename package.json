@@ -1,6 +1,6 @@
 {
   "name": "@ble-peripheral/plugin-core",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Generated GATT singleton and connection context for BLE peripheral web plugins",
   "repository": {
     "type": "git",

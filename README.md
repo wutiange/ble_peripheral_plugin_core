@@ -10,7 +10,7 @@
 ## 安装
 
 ```bash
-npm install "git+https://github.com/wutiange/ble_peripheral_plugin_core.git#v0.5.0"
+npm install "git+https://github.com/wutiange/ble_peripheral_plugin_core.git#v0.5.1"
 ```
 
 ## 生成 GATT API
@@ -145,8 +145,8 @@ npm run build
 npx @ble-peripheral/plugin-core package
 ```
 
-该命令生成 `<插件目录名>.zip`，其中包含 `plugin.json`、`profile.json`、
-`README.md`、可选的 `README.en.md`、构建后的 `web/` 资源和 `SHA256SUMS`。可选参数：
+该命令生成 `<插件目录名>.zip`，其中只包含 `plugin.json`、`profile.json`、
+构建后的 `web/` 资源和 `SHA256SUMS`。README 文档不会进入插件包。可选参数：
 
 ```bash
 npx @ble-peripheral/plugin-core package --output custom-name.zip
@@ -158,8 +158,8 @@ npx @ble-peripheral/plugin-core package --use-repository-version
 包版本一致。不使用时，`plugin.json.version` 必须与 `package.json.version` 一致。
 
 打包前会校验包版本、manifest 的 id 与 runtime 元数据、`runtime.entry` 对应的
-非空构建文件、JSON 对象形式的 `profile.json`，以及必需的 `README.md` 和
-`dist/plugin.js`。可选 `README.en.md` 存在时也会进入压缩包并写入 `SHA256SUMS`。
+非空构建文件、JSON 对象形式的 `profile.json` 和 `dist/plugin.js`。源目录中的
+`README.md`、`README.en.md` 仅供仓库说明使用，不会进入压缩包或 `SHA256SUMS`。
 
 ## 连接上下文
 

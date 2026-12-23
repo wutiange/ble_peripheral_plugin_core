@@ -42,10 +42,10 @@ dependencies remain directly usable.
   removal is explicitly planned and documented.
 - Packaging defaults must stay deterministic and continue writing `SHA256SUMS`
   for every packaged file.
-- Packaging accepts optional `README.en.md`; when present it must be included in
-  the archive and `SHA256SUMS`.
-- Packaging must reject malformed manifests, missing required files and missing
-  or empty runtime entries instead of producing a partially valid archive.
+- Plugin ZIPs contain only `plugin.json`, `profile.json`, built `web/` assets and
+  `SHA256SUMS`; never include repository README files.
+- Packaging must reject malformed manifests or profiles and missing or empty
+  runtime entries instead of producing a partially valid archive.
 - Runtime GATT validation must keep declared capabilities aligned with property
   bits and reject duplicate characteristic keys or UUIDs.
 - Advertising policy validation rejects unsupported fields before forwarding to

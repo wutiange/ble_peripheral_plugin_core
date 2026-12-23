@@ -44,7 +44,6 @@ test("packages deterministic plugin ZIPs with checksums and repository version",
 
     const entries = unzipSync(firstBytes);
     assert.deepEqual(Object.keys(entries).sort(), [
-      "README.md",
       "SHA256SUMS",
       "plugin.json",
       "profile.json",
@@ -79,30 +78,41 @@ test("rejects plugin and package version mismatches", () => {
   }
 });
 
-test("packages optional English README and includes it in checksums", () => {
+test("packages without README docs and excludes them even when present", () => {
   const root = mkdtempSync(join(tmpdir(), "plugin-core-package-"));
   try {
     const directory = createPlugin(root, { englishReadme: "# Example (English)\n" });
-    const result = packagePlugin(directory);
-    const entries = unzipSync(readFileSync(result.destination));
-
-    assert.deepEqual(Object.keys(entries).sort(), [
-      "README.en.md",
-      "README.md",
+    unlinkSync(join(directory, "README.md"));
+    unlinkSync(join(directory, "README.en.md"));
+    const withoutReadmes = packagePlugin(directory, { output: "without-readmes.zip" });
+    const entriesWithoutReadmes = unzipSync(readFileSync(withoutReadmes.destination));
+    assert.deepEqual(Object.keys(entriesWithoutReadmes).sort(), [
       "SHA256SUMS",
       "plugin.json",
       "profile.json",
       "web/plugin.css",
       "web/plugin.js",
     ]);
-    assert.equal(strFromU8(entries["README.en.md"]), "# Example (English)\n");
-    assert.match(strFromU8(entries["SHA256SUMS"]), /  README\.en\.md\n/);
+
+    writeFileSync(join(directory, "README.md"), "# Example\n");
+    writeFileSync(join(directory, "README.en.md"), "# Example (English)\n");
+    const result = packagePlugin(directory, { output: "with-readmes.zip" });
+    const entries = unzipSync(readFileSync(result.destination));
+
+    assert.deepEqual(Object.keys(entries).sort(), [
+      "SHA256SUMS",
+      "plugin.json",
+      "profile.json",
+      "web/plugin.css",
+      "web/plugin.js",
+    ]);
+    assert.doesNotMatch(strFromU8(entries["SHA256SUMS"]), /README/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test("rejects malformed metadata and missing required package files", () => {
+test("rejects malformed metadata and missing build assets", () => {
   const root = mkdtempSync(join(tmpdir(), "plugin-core-package-validation-"));
   try {
     const malformedManifest = createPlugin(join(root, "malformed-manifest"));
@@ -122,10 +132,6 @@ test("rejects malformed metadata and missing required package files", () => {
       () => packagePlugin(malformedProfile),
       /profile\.json must contain a JSON object/,
     );
-
-    const missingReadme = createPlugin(join(root, "missing-readme"));
-    unlinkSync(join(missingReadme, "README.md"));
-    assert.throws(() => packagePlugin(missingReadme), /Missing README\.md/);
 
     const missingEntry = createPlugin(join(root, "missing-entry"));
     const manifestPath = join(missingEntry, "plugin.json");

@@ -67,17 +67,11 @@ export function packagePlugin(pluginDirectory, options = {}) {
   if (!isRecord(profile)) {
     throw new Error("profile.json must contain a JSON object.");
   }
-  requireReadableFile(join(directory, "README.md"), "README.md");
 
   const files = {
     "plugin.json": Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, "utf8"),
     "profile.json": readFileSync(join(directory, "profile.json")),
-    "README.md": readFileSync(join(directory, "README.md")),
   };
-  const englishReadme = join(directory, "README.en.md");
-  if (existsSync(englishReadme)) {
-    files["README.en.md"] = requireReadableFile(englishReadme, "README.en.md");
-  }
   for (const file of collectFiles(dist)) {
     const name = relative(dist, file).split(sep).join("/");
     files[`web/${name}`] = readFileSync(file);
