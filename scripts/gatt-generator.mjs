@@ -141,38 +141,38 @@ export function generateGattApi(profileArgument, outputArgument) {
       : []),
   ];
   const generated = `/* eslint-disable */
-  // Generated from ${profilePath.split(/[\\/]/).pop()}. Run plugin-core generate-gatt after editing the profile.
-  import {
-    ${eventImports.join(",\n  ")},
-  } from "@ble-peripheral/plugin-core";
+// Generated from ${profilePath.split(/[\\/]/).pop()}. Run plugin-core generate-gatt after editing the profile.
+import {
+  ${eventImports.join(",\n  ")},
+} from "@ble-peripheral/plugin-core";
 
-  const profile = {
-  ${entries}
-  } as const satisfies GattApiDefinition;
+const profile = {
+${entries}
+} as const satisfies GattApiDefinition;
 
-  class GeneratedGatt {
-    #client: GattClient<typeof profile> | undefined;
+class GeneratedGatt {
+  #client: GattClient<typeof profile> | undefined;
 
-    #getClient(): GattClient<typeof profile> {
-      this.#client ??= createGattClient(profile, getPluginConnection());
-      return this.#client;
-    }
-
-  ${methodEntries}
-
-    close(): void {
-      this.#client?.close();
-      this.#client = undefined;
-    }
+  #getClient(): GattClient<typeof profile> {
+    this.#client ??= createGattClient(profile, getPluginConnection());
+    return this.#client;
   }
 
-  /** Singleton used directly by the plugin page. */
-  export const gatt = new GeneratedGatt();
+${methodEntries}
 
-  export function disposeGatt(): void {
-    gatt.close();
+  close(): void {
+    this.#client?.close();
+    this.#client = undefined;
   }
-  `;
+}
+
+/** Singleton used directly by the plugin page. */
+export const gatt = new GeneratedGatt();
+
+export function disposeGatt(): void {
+  gatt.close();
+}
+`;
 
   mkdirSync(dirname(outputPath), { recursive: true });
   writeFileSync(outputPath, generated, "utf8");

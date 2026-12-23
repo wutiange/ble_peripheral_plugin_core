@@ -10,7 +10,7 @@ Plugins record the version they were built with in
 ## Install
 
 ```bash
-npm install "git+https://github.com/wutiange/ble_peripheral_plugin_core.git#v0.4.2"
+npm install "git+https://github.com/wutiange/ble_peripheral_plugin_core.git#v0.4.3"
 ```
 
 ## Generated GATT API

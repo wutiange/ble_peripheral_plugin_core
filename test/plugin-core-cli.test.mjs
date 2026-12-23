@@ -33,9 +33,11 @@ test("plugin-core generate-gatt writes the typed GATT API", () => {
       { cwd: root, encoding: "utf8" },
     );
     const generated = readFileSync(join(root, "src/generated/gatt.ts"), "utf8");
+    assert.match(generated, /^\/\* eslint-disable \*\/\n\/\/ Generated from profile\.json\./);
     assert.match(generated, /export const gatt = new GeneratedGatt\(\);/);
     assert.match(generated, /readonly state = /);
     assert.match(generated, /Run plugin-core generate-gatt/);
+    assert.doesNotMatch(generated, /[ \t]+$/m);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
