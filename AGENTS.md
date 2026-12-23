@@ -1,0 +1,63 @@
+# @ble-peripheral/plugin-core Guidelines
+
+## Scope
+
+This repository publishes the shared runtime and CLI used by BLE peripheral web
+plugins. Keep product-specific BLE commands, device profiles, credentials and
+cloud configuration out of this package.
+
+## Layout
+
+- `src/` — TypeScript plugin runtime, generated GATT client and context APIs
+- `dist/` — checked-in JavaScript and type declarations consumed by GitHub npm dependencies
+- `scripts/` — `plugin-core` CLI, packaging implementation and GATT generator
+- `test/` — Node test-runner tests
+- `README.md` — public API, installation and CLI documentation
+
+## Build and Test
+
+Run from the repository root:
+
+```bash
+npm install
+npm run build
+npm run check
+npm test
+```
+
+`npm test` rebuilds `dist/` before running `node --test test/*.test.mjs`.
+Commit the rebuilt `dist/` together with source changes so pinned GitHub
+dependencies remain directly usable.
+
+## CLI Compatibility
+
+- Primary command: `npx @ble-peripheral/plugin-core package`
+- GATT generator: `npx @ble-peripheral/plugin-core generate-gatt <profile> <output>`
+- Legacy `generate-ble-gatt` bin must remain compatible unless a major-version
+  removal is explicitly planned and documented.
+- Packaging defaults must stay deterministic and continue writing `SHA256SUMS`
+  for every packaged file.
+
+## Versioning and Release
+
+- Keep `package.json` and `package-lock.json` versions in sync.
+- Every published change receives a new immutable `vX.Y.Z` tag. Never move or
+  reuse a published tag.
+- Update `README.md` and CLI help in the same change as behavior changes.
+- Consumer plugins pin GitHub dependencies to release tags, so a release must
+  pass `npm test` and `npm run check` before tagging.
+
+## Security
+
+- Never commit real passwords, tokens, signing material or device-specific
+  credentials.
+- Generated ZIPs must not contain source maps unless deliberately documented and
+  included in `SHA256SUMS`.
+- Keep validation in the CLI layer; do not silently ignore malformed manifests,
+  invalid versions or missing built assets.
+
+## Testing
+
+Tests use Node's built-in test runner and live under `test/*.test.mjs`. Cover
+runtime behavior, GATT generation, deterministic ZIP creation, checksums,
+version validation and CLI command compatibility.
