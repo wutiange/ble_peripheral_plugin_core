@@ -58,8 +58,10 @@ test("legacy generate-ble-gatt bin remains compatible", () => {
   }
 });
 
-test("unified CLI help documents both package commands", () => {
+test("unified CLI help documents all commands and the compatibility alias", () => {
   const help = execFileSync(process.execPath, [CLI_PATH, "--help"], { encoding: "utf8" });
   assert.match(help, /plugin-core generate-gatt <profile\.json> <output\.ts>/);
+  assert.match(help, /plugin-core generate-ble-gatt <profile\.json> <output\.ts>/);
+  assert.match(help, /Compatibility alias for generate-gatt/);
   assert.match(help, /plugin-core package \[directory\] \[options\]/);
 });

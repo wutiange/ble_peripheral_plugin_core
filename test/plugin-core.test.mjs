@@ -27,6 +27,58 @@ test("codecs encode and decode characteristic values", () => {
   );
 });
 
+test("fixed-size codecs require exact byte lengths", () => {
+  const samples = {
+    bool: true,
+    uint8: 1,
+    int8: -1,
+    uint16le: 1,
+    uint16be: 1,
+    int16le: -1,
+    int16be: -1,
+    uint32le: 1,
+    uint32be: 1,
+    int32le: -1,
+    int32be: -1,
+    float32le: 1.5,
+    float32be: 1.5,
+    float64le: 1.5,
+    float64be: 1.5,
+  };
+
+  for (const [codec, sample] of Object.entries(samples)) {
+    const bytes = encodeCharacteristicValue(codec, sample);
+    decodeCharacteristicValue(codec, bytes);
+    assert.throws(
+      () => decodeCharacteristicValue(codec, Uint8Array.of(...bytes, 0)),
+      (error) => error instanceof PluginCoreError && error.code === "INVALID_CODEC",
+      `${codec} should reject trailing bytes`,
+    );
+    assert.throws(
+      () => decodeCharacteristicValue(codec, bytes.subarray(1)),
+      (error) => error instanceof PluginCoreError && error.code === "INVALID_CODEC",
+      `${codec} should reject short input`,
+    );
+  }
+});
+
+test("text codecs reject invalid UTF-8 and JSON encoding failures", () => {
+  const invalidUtf8 = Uint8Array.of(0xc3, 0x28);
+  for (const codec of ["utf8", "json"]) {
+    assert.throws(
+      () => decodeCharacteristicValue(codec, invalidUtf8),
+      (error) => error instanceof PluginCoreError && error.code === "INVALID_CODEC",
+    );
+  }
+
+  const circular = {};
+  circular.self = circular;
+  assert.throws(
+    () => encodeCharacteristicValue("json", circular),
+    (error) => error instanceof PluginCoreError && error.code === "INVALID_CODEC",
+  );
+});
+
 test("generated GATT handles expose only profile capabilities at runtime", async () => {
   const profile = {
     command: {
@@ -108,6 +160,47 @@ test("generated GATT handles expose only profile capabilities at runtime", async
   }));
   assert.deepEqual(writes, [Uint8Array.of(10)]);
   gatt.close();
+});
+
+test("rejects inconsistent GATT profile contracts", () => {
+  const transport = createNoopTransport();
+
+  assert.throws(
+    () => createGattClient({
+      state: createCharacteristic({
+        capabilities: {
+          read: true,
+          write: false,
+          writeWithoutResponse: false,
+          notify: true,
+          indicate: false,
+        },
+      }),
+    }, transport),
+    (error) => error instanceof PluginCoreError && error.code === "INVALID_CONTRACT",
+  );
+
+  assert.throws(
+    () => createGattClient({
+      first: createCharacteristic({ key: "duplicate" }),
+      second: createCharacteristic({ key: "duplicate" }),
+    }, transport),
+    (error) =>
+      error instanceof PluginCoreError &&
+      error.code === "INVALID_CONTRACT" &&
+      /Duplicate GATT characteristic key/.test(error.message),
+  );
+
+  assert.throws(
+    () => createGattClient({
+      first: createCharacteristic({ key: "first" }),
+      second: createCharacteristic({ key: "second" }),
+    }, transport),
+    (error) =>
+      error instanceof PluginCoreError &&
+      error.code === "INVALID_CONTRACT" &&
+      /Duplicate characteristic UUID/.test(error.message),
+  );
 });
 
 test("plugin context exposes the installed shared connection", () => {
@@ -243,7 +336,23 @@ test("the advertising controller uses the installed shared connection", async ()
     "apply_advertising_policy",
     "stop_advertising",
   ]);
-  assert.equal(advertisingRequests[1].fields.policy.preset, "idle");
+  assert.deepEqual(advertisingRequests[1].fields.policy, {
+    preset: "idle",
+    restartDelayMs: 500,
+  });
+
+  await assert.rejects(
+    () => advertising.apply({ preset: "invalid" }),
+    (error) => error instanceof PluginCoreError && error.code === "INVALID_ARGUMENT",
+  );
+  await assert.rejects(
+    () => advertising.apply({ preset: "idle", restartDelayMs: -1 }),
+    (error) => error instanceof PluginCoreError && error.code === "INVALID_ARGUMENT",
+  );
+  await assert.rejects(
+    () => advertising.apply({ preset: "idle", mode: "balanced" }),
+    (error) => error instanceof PluginCoreError && error.code === "INVALID_ARGUMENT",
+  );
   uninstall();
   context.close();
 });
@@ -251,7 +360,7 @@ test("the advertising controller uses the installed shared connection", async ()
 test("the peripheral controller reads and reconfigures the active profile", async () => {
   const requests = [];
   const profile = {
-    deviceName: "SmartChair_3003",
+    deviceName: "Example_3003",
     advertisement: { manufacturerDataHex: "000035343330303301" },
   };
   const connection = {
@@ -281,7 +390,7 @@ test("the peripheral controller reads and reconfigures the active profile", asyn
   const uninstall = installPluginContext(context);
 
   assert.deepEqual(await peripheral.getProfile(), profile);
-  const nextProfile = { ...profile, deviceName: "SmartChair_9999" };
+  const nextProfile = { ...profile, deviceName: "Example_9999" };
   assert.deepEqual(await peripheral.reconfigure(nextProfile), nextProfile);
   assert.deepEqual(requests.filter(({ type }) => type !== "get_state"), [
     { type: "get_active_profile", fields: undefined },
@@ -291,3 +400,32 @@ test("the peripheral controller reads and reconfigures the active profile", asyn
   uninstall();
   context.close();
 });
+
+function createNoopTransport() {
+  return {
+    async request() {
+      return {};
+    },
+    subscribeEvents() {
+      return () => {};
+    },
+  };
+}
+
+function createCharacteristic(overrides = {}) {
+  return {
+    key: "state",
+    uuid: "0000ffe2-0000-1000-8000-00805f9b34fb",
+    serviceUuid: "0000ffe0-0000-1000-8000-00805f9b34fb",
+    properties: 0x10,
+    permissions: 0x01,
+    capabilities: {
+      read: false,
+      write: false,
+      writeWithoutResponse: false,
+      notify: true,
+      indicate: false,
+    },
+    ...overrides,
+  };
+}

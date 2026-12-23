@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -78,6 +79,65 @@ test("rejects plugin and package version mismatches", () => {
   }
 });
 
+test("packages optional English README and includes it in checksums", () => {
+  const root = mkdtempSync(join(tmpdir(), "plugin-core-package-"));
+  try {
+    const directory = createPlugin(root, { englishReadme: "# Example (English)\n" });
+    const result = packagePlugin(directory);
+    const entries = unzipSync(readFileSync(result.destination));
+
+    assert.deepEqual(Object.keys(entries).sort(), [
+      "README.en.md",
+      "README.md",
+      "SHA256SUMS",
+      "plugin.json",
+      "profile.json",
+      "web/plugin.css",
+      "web/plugin.js",
+    ]);
+    assert.equal(strFromU8(entries["README.en.md"]), "# Example (English)\n");
+    assert.match(strFromU8(entries["SHA256SUMS"]), /  README\.en\.md\n/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("rejects malformed metadata and missing required package files", () => {
+  const root = mkdtempSync(join(tmpdir(), "plugin-core-package-validation-"));
+  try {
+    const malformedManifest = createPlugin(join(root, "malformed-manifest"));
+    writeFileSync(join(malformedManifest, "plugin.json"), "{");
+    assert.throws(() => packagePlugin(malformedManifest), /Unable to read plugin\.json/);
+
+    const nonObjectManifest = createPlugin(join(root, "non-object-manifest"));
+    writeFileSync(join(nonObjectManifest, "plugin.json"), "null\n");
+    assert.throws(
+      () => packagePlugin(nonObjectManifest),
+      /plugin\.json must contain a JSON object/,
+    );
+
+    const malformedProfile = createPlugin(join(root, "malformed-profile"));
+    writeFileSync(join(malformedProfile, "profile.json"), "[]\n");
+    assert.throws(
+      () => packagePlugin(malformedProfile),
+      /profile\.json must contain a JSON object/,
+    );
+
+    const missingReadme = createPlugin(join(root, "missing-readme"));
+    unlinkSync(join(missingReadme, "README.md"));
+    assert.throws(() => packagePlugin(missingReadme), /Missing README\.md/);
+
+    const missingEntry = createPlugin(join(root, "missing-entry"));
+    const manifestPath = join(missingEntry, "plugin.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    manifest.runtime.entry = "missing.js";
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    assert.throws(() => packagePlugin(missingEntry), /Missing dist\/missing\.js/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("plugin-core package CLI builds from the current directory", () => {
   const root = mkdtempSync(join(tmpdir(), "plugin-core-package-cli-"));
   try {
@@ -116,6 +176,9 @@ function createPlugin(root, options = {}) {
   );
   writeFileSync(join(directory, "profile.json"), "{}\n");
   writeFileSync(join(directory, "README.md"), "# Example\n");
+  if (options.englishReadme !== undefined) {
+    writeFileSync(join(directory, "README.en.md"), options.englishReadme);
+  }
   writeFileSync(join(directory, "dist", "plugin.js"), "console.log('example');\n");
   writeFileSync(join(directory, "dist", "plugin.css"), "body {}\n");
   return directory;

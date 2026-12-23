@@ -52,7 +52,13 @@ export function encodeCharacteristicValue(codec, value) {
             if (value === undefined) {
                 throw invalidCodecValue(codec, "a JSON-serializable value");
             }
-            const encoded = JSON.stringify(value);
+            let encoded;
+            try {
+                encoded = JSON.stringify(value);
+            }
+            catch (error) {
+                throw new PluginCoreError("INVALID_CODEC", "Value is not valid JSON", { cause: error });
+            }
             if (encoded === undefined) {
                 throw invalidCodecValue(codec, "a JSON-serializable value");
             }
@@ -74,6 +80,8 @@ export function encodeCharacteristicValue(codec, value) {
         case "float64le":
         case "float64be":
             return encodeFloat(codec, requireNumber(codec, value));
+        default:
+            throw new PluginCoreError("INVALID_CODEC", `Unsupported codec: ${String(codec)}`);
     }
 }
 /** Decodes characteristic bytes into a JavaScript value for plugin handlers. */
@@ -83,14 +91,22 @@ export function decodeCharacteristicValue(codec, bytes) {
         case "bytes":
             return source.slice();
         case "bool":
-            requireLength(codec, source, 1);
+            requireExactLength(codec, source, 1);
             if (source[0] !== 0 && source[0] !== 1) {
                 throw invalidCodecValue(codec, "0 or 1");
             }
             return source[0] === 1;
         case "utf8":
         case "json": {
-            const text = new TextDecoder("utf-8", { fatal: true }).decode(source);
+            let text;
+            try {
+                text = new TextDecoder("utf-8", { fatal: true }).decode(source);
+            }
+            catch (error) {
+                throw new PluginCoreError("INVALID_CODEC", "Characteristic value is not valid UTF-8", {
+                    cause: error,
+                });
+            }
             if (codec === "utf8")
                 return text;
             try {
@@ -103,10 +119,10 @@ export function decodeCharacteristicValue(codec, bytes) {
             }
         }
         case "uint8":
-            requireLength(codec, source, 1);
+            requireExactLength(codec, source, 1);
             return source[0];
         case "int8":
-            requireLength(codec, source, 1);
+            requireExactLength(codec, source, 1);
             return new DataView(source.buffer, source.byteOffset, source.byteLength).getInt8(0);
         case "uint16le":
             return decodeDataView(source, codec, 2).getUint16(0, true);
@@ -132,6 +148,8 @@ export function decodeCharacteristicValue(codec, bytes) {
             return decodeDataView(source, codec, 8).getFloat64(0, true);
         case "float64be":
             return decodeDataView(source, codec, 8).getFloat64(0, false);
+        default:
+            throw new PluginCoreError("INVALID_CODEC", `Unsupported codec: ${String(codec)}`);
     }
 }
 function encodeInteger(codec, value) {
@@ -187,7 +205,7 @@ function encodeFloat(codec, value) {
     return bytes;
 }
 function decodeDataView(bytes, codec, length) {
-    requireLength(codec, bytes, length);
+    requireExactLength(codec, bytes, length);
     return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }
 function requireBytes(value) {
@@ -213,9 +231,9 @@ function requireInteger(codec, value) {
     }
     return number;
 }
-function requireLength(codec, bytes, minimum) {
-    if (bytes.byteLength < minimum) {
-        throw new PluginCoreError("INVALID_CODEC", `${codec} requires at least ${minimum} byte(s), got ${bytes.byteLength}`);
+function requireExactLength(codec, bytes, expected) {
+    if (bytes.byteLength !== expected) {
+        throw new PluginCoreError("INVALID_CODEC", `${codec} requires exactly ${expected} byte(s), got ${bytes.byteLength}`);
     }
 }
 function invalidCodecValue(codec, expected) {

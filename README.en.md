@@ -12,7 +12,7 @@ Plugins record the version they were built with in
 ## Install
 
 ```bash
-npm install "git+https://github.com/wutiange/ble_peripheral_plugin_core.git#v0.4.3"
+npm install "git+https://github.com/wutiange/ble_peripheral_plugin_core.git#v0.5.0"
 ```
 
 ## Generated GATT API
@@ -55,12 +55,29 @@ Method availability is generated from the profile's `properties` bits:
 - `INDICATE`: `indicate()`, `indicatePackets()`, `onSubscriptionChanged()`,
   `onNotificationSent()`
 
+Generated `capabilities` must match the `properties` bits exactly.
+`createGattClient` validates this while creating the client; mismatched
+capabilities, duplicate keys or UUIDs, and malformed definitions throw
+`INVALID_CONTRACT` instead of being ignored.
+
 Packet methods submit one ordered frame to the Android notification queue.
 Plugins remain responsible for adding any application-specific framing headers;
 `plugin-core` does not split arbitrary payloads blindly.
 
 The runtime also validates every operation against the active profile and
 rejects unsupported operations with `UNSUPPORTED_OPERATION`.
+
+## Characteristic codecs
+
+`encodeCharacteristicValue` and `decodeCharacteristicValue` support `bytes`,
+`bool`, `utf8`, `json`, and fixed-width integer and floating-point codecs.
+
+- `bool` encodes to 0 or 1 and decodes only 0 or 1. `bool` and fixed-width
+  numeric codecs require the exact byte length; extra or missing bytes throw
+  `INVALID_CODEC`.
+- `utf8` and `json` use strict UTF-8 decoding; invalid UTF-8 or invalid JSON
+  throws `INVALID_CODEC`.
+- `bytes` copies arbitrary-length data unchanged.
 
 ## Advertising policy
 
@@ -79,6 +96,11 @@ await advertising.start();
 await advertising.stop();
 await advertising.apply(IDLE_ADVERTISING_POLICY);
 ```
+
+`AdvertisingPolicy` contains only `preset` (`"idle"` or `"none"`) and an optional
+`restartDelayMs` non-negative integer. Unknown fields, unsupported presets, or a
+negative delay throw `INVALID_ARGUMENT` before reaching the host. When
+`restartDelayMs` is omitted, the host uses 500 ms.
 
 `preset: "idle"` means: start after activation, stop while a central is
 connected, and restart after disconnect. If no policy is configured, activation
@@ -137,8 +159,8 @@ npx @ble-peripheral/plugin-core package
 ```
 
 The command creates `<plugin-directory-name>.zip` containing `plugin.json`,
-`profile.json`, `README.md`, the built `web/` assets, and `SHA256SUMS`. Optional
-arguments:
+`profile.json`, `README.md`, optional `README.en.md`, the built `web/` assets,
+and `SHA256SUMS`. Optional arguments:
 
 ```bash
 npx @ble-peripheral/plugin-core package --output custom-name.zip
@@ -149,6 +171,12 @@ npx @ble-peripheral/plugin-core package --use-repository-version
 ZIP manifest version to its `version`, and verifies its `pluginCoreVersion`
 matches the installed `plugin-core` package. Without it, `plugin.json.version`
 must match `package.json.version`.
+
+Before packaging, the CLI validates package versions, manifest identity and
+runtime metadata, a non-empty build file at `runtime.entry`, an object-valued
+`profile.json`, required `README.md`, and `dist/plugin.js`. If the optional
+`README.en.md` exists, it is included in the archive and covered by
+`SHA256SUMS`.
 
 ## Connection context
 

@@ -4,11 +4,13 @@ import { packagePlugin } from "./package-plugin.mjs";
 
 const HELP = `Usage:
   plugin-core generate-gatt <profile.json> <output.ts>
+  plugin-core generate-ble-gatt <profile.json> <output.ts>  (compatibility alias)
   plugin-core package [directory] [options]
 
 Commands:
-  generate-gatt  Generate the typed GATT API from profile.json
-  package        Build a distributable web-plugin ZIP from a plugin directory
+  generate-gatt      Generate the typed GATT API from profile.json
+  generate-ble-gatt  Compatibility alias for generate-gatt
+  package            Build a distributable web-plugin ZIP from a plugin directory
 
 The package directory defaults to the current working directory.
 

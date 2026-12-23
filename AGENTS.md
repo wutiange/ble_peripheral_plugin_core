@@ -15,9 +15,9 @@ cloud configuration out of this package.
 
 - `src/` — TypeScript plugin runtime, generated GATT client and context APIs
 - `dist/` — checked-in JavaScript and type declarations consumed by GitHub npm dependencies
-- `scripts/` — `plugin-core` CLI, packaging implementation and GATT generator
+- `scripts/` — `plugin-core` CLI, deterministic ZIP packaging and GATT generator
 - `test/` — Node test-runner tests
-- `README.md` — public API, installation and CLI documentation
+- `README.md` / `README.en.md` — bilingual public API, installation and CLI documentation
 
 ## Build and Test
 
@@ -42,6 +42,14 @@ dependencies remain directly usable.
   removal is explicitly planned and documented.
 - Packaging defaults must stay deterministic and continue writing `SHA256SUMS`
   for every packaged file.
+- Packaging accepts optional `README.en.md`; when present it must be included in
+  the archive and `SHA256SUMS`.
+- Packaging must reject malformed manifests, missing required files and missing
+  or empty runtime entries instead of producing a partially valid archive.
+- Runtime GATT validation must keep declared capabilities aligned with property
+  bits and reject duplicate characteristic keys or UUIDs.
+- Advertising policy validation rejects unsupported fields before forwarding to
+  the Android host.
 
 ## Versioning and Release
 

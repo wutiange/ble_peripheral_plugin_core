@@ -9,6 +9,14 @@ export const GATT_PROPERTY = {
   INDICATE: 0x20,
 } as const;
 
+const GATT_CAPABILITY_KEYS = [
+  "read",
+  "write",
+  "writeWithoutResponse",
+  "notify",
+  "indicate",
+] as const satisfies readonly (keyof GattCapabilities)[];
+
 export interface GattCapabilities {
   readonly read: boolean;
   readonly write: boolean;
@@ -137,10 +145,16 @@ export function createGattClient<T extends GattApiDefinition>(
   profile: T,
   transport: GattClientTransport,
 ): GattClient<T> {
+  if (!isRecord(profile)) {
+    throw new PluginCoreError("INVALID_CONTRACT", "GATT profile must be an object");
+  }
   const characteristics = new Map<string, MutableCharacteristic>();
   const byUuid = new Map<string, MutableCharacteristic>();
+  const knownKeys = new Set<string>();
+  const knownUuids = new Set<string>();
 
-  for (const definition of Object.values(profile)) {
+  for (const [profileKey, definition] of Object.entries(profile)) {
+    validateCharacteristicDefinition(profileKey, definition, knownKeys, knownUuids);
     const characteristic: MutableCharacteristic = {
       definition,
       value: definition.initialValueHex === undefined
@@ -223,13 +237,10 @@ function createCharacteristicHandle(
   transport: GattClientTransport,
 ): Record<string, unknown> {
   const definition = characteristic.definition;
-  const hasRead = hasAnyBit(definition.properties, GATT_PROPERTY.READ);
-  const hasWrite = hasAnyBit(
-    definition.properties,
-    GATT_PROPERTY.WRITE | GATT_PROPERTY.WRITE_NO_RESPONSE,
-  );
-  const hasNotify = hasAnyBit(definition.properties, GATT_PROPERTY.NOTIFY);
-  const hasIndicate = hasAnyBit(definition.properties, GATT_PROPERTY.INDICATE);
+  const hasRead = definition.capabilities.read;
+  const hasWrite = definition.capabilities.write || definition.capabilities.writeWithoutResponse;
+  const hasNotify = definition.capabilities.notify;
+  const hasIndicate = definition.capabilities.indicate;
   const hasSubscription = hasNotify || hasIndicate;
 
   return {
@@ -364,6 +375,113 @@ function runCatching<T>(operation: () => T): T | undefined {
 
 function hasAnyBit(value: number, bits: number): boolean {
   return (value & bits) !== 0;
+}
+
+function validateCharacteristicDefinition(
+  profileKey: string,
+  definition: unknown,
+  knownKeys: Set<string>,
+  knownUuids: Set<string>,
+): asserts definition is GattCharacteristicDefinition {
+  if (!isRecord(definition)) {
+    throw new PluginCoreError(
+      "INVALID_CONTRACT",
+      `GATT characteristic "${profileKey}" must be an object`,
+    );
+  }
+  const key = requireContractString(definition.key, `${profileKey}.key`);
+  if (key === "close") {
+    throw new PluginCoreError(
+      "INVALID_CONTRACT",
+      'GATT characteristic key "close" is reserved',
+    );
+  }
+  if (knownKeys.has(key)) {
+    throw new PluginCoreError("INVALID_CONTRACT", `Duplicate GATT characteristic key: ${key}`);
+  }
+  knownKeys.add(key);
+
+  const uuid = requireContractString(definition.uuid, `${key}.uuid`);
+  requireContractString(definition.serviceUuid, `${key}.serviceUuid`);
+  const properties = requirePositiveInteger(definition.properties, `${key}.properties`);
+  requirePositiveInteger(definition.permissions, `${key}.permissions`);
+  if (
+    definition.initialValueHex !== undefined &&
+    (typeof definition.initialValueHex !== "string" ||
+      !/^(?:[0-9a-f]{2})*$/i.test(definition.initialValueHex))
+  ) {
+    throw new PluginCoreError(
+      "INVALID_CONTRACT",
+      `GATT characteristic "${key}" has invalid initialValueHex`,
+    );
+  }
+
+  if (!isRecord(definition.capabilities)) {
+    throw new PluginCoreError(
+      "INVALID_CONTRACT",
+      `Characteristic "${key}" is missing capabilities`,
+    );
+  }
+  const expected = capabilitiesFromProperties(properties);
+  const capabilities = definition.capabilities;
+  if (
+    GATT_CAPABILITY_KEYS.some(
+      (capability) =>
+        typeof capabilities[capability] !== "boolean" ||
+        capabilities[capability] !== expected[capability],
+    )
+  ) {
+    throw new PluginCoreError(
+      "INVALID_CONTRACT",
+      `Characteristic "${key}" capabilities do not match its properties`,
+    );
+  }
+  const unknownCapabilities = Object.keys(capabilities).filter(
+    (capability) => !GATT_CAPABILITY_KEYS.includes(capability as keyof GattCapabilities),
+  );
+  if (unknownCapabilities.length > 0) {
+    throw new PluginCoreError(
+      "INVALID_CONTRACT",
+      `Characteristic "${key}" has unknown capabilities: ${unknownCapabilities.join(", ")}`,
+    );
+  }
+
+  const normalizedUuid = uuid.toLowerCase();
+  if (knownUuids.has(normalizedUuid)) {
+    throw new PluginCoreError(
+      "INVALID_CONTRACT",
+      `Duplicate characteristic UUID in profile: ${uuid}`,
+    );
+  }
+  knownUuids.add(normalizedUuid);
+}
+
+function capabilitiesFromProperties(properties: number): GattCapabilities {
+  return {
+    read: hasAnyBit(properties, GATT_PROPERTY.READ),
+    write: hasAnyBit(properties, GATT_PROPERTY.WRITE),
+    writeWithoutResponse: hasAnyBit(properties, GATT_PROPERTY.WRITE_NO_RESPONSE),
+    notify: hasAnyBit(properties, GATT_PROPERTY.NOTIFY),
+    indicate: hasAnyBit(properties, GATT_PROPERTY.INDICATE),
+  };
+}
+
+function requireContractString(value: unknown, label: string): string {
+  if (typeof value !== "string" || value.length === 0) {
+    throw new PluginCoreError("INVALID_CONTRACT", `${label} must be a non-empty string`);
+  }
+  return value;
+}
+
+function requirePositiveInteger(value: unknown, label: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+    throw new PluginCoreError("INVALID_CONTRACT", `${label} must be a positive integer`);
+  }
+  return value;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function hexToBytes(value: string): Uint8Array {

@@ -1,42 +1,20 @@
+import { PluginCoreError } from "./errors.js";
 import { getPluginConnection } from "./plugin-context.js";
 
 export type AdvertisingPreset = "idle" | "none";
-export type AdvertisingMode = "lowPower" | "balanced" | "lowLatency";
-export type AdvertisingTxPower = "ultraLow" | "low" | "medium" | "high";
-export type AdvertisingActivationMode = "start" | "none";
-export type AdvertisingConnectionMode = "stop" | "keep";
-export type AdvertisingDisconnectMode = "restart" | "keep-stopped";
-
-export interface AdvertisingSettings {
-  readonly connectable: boolean;
-  readonly mode: AdvertisingMode;
-  readonly txPower: AdvertisingTxPower;
-  readonly timeoutMs: number;
-}
 
 export interface AdvertisingPolicy {
   readonly preset: AdvertisingPreset;
-  readonly onActivate: AdvertisingActivationMode;
-  readonly onCentralConnect: AdvertisingConnectionMode;
-  readonly onCentralDisconnect: AdvertisingDisconnectMode;
-  readonly restartDelayMs: number;
-  readonly settings: AdvertisingSettings;
+  readonly restartDelayMs?: number;
 }
 
 /** Default behavior: advertise while activated, stop during a connection, resume after disconnect. */
 export const IDLE_ADVERTISING_POLICY: AdvertisingPolicy = Object.freeze({
   preset: "idle",
-  onActivate: "start",
-  onCentralConnect: "stop",
-  onCentralDisconnect: "restart",
   restartDelayMs: 500,
-  settings: Object.freeze({
-    connectable: true,
-    mode: "balanced",
-    txPower: "high",
-    timeoutMs: 0,
-  }),
 });
+
+const ADVERTISING_POLICY_FIELDS = new Set(["preset", "restartDelayMs"]);
 
 async function requestAdvertising(type: "start_advertising" | "stop_advertising"): Promise<void> {
   const connection = getPluginConnection();
@@ -54,9 +32,46 @@ export const advertising = {
     return requestAdvertising("stop_advertising");
   },
 
-  /** Apply a policy at runtime. Custom policies can be added later. */
+  /** Apply a supported advertising preset at runtime. */
   async apply(policy: AdvertisingPolicy): Promise<void> {
+    const normalizedPolicy = normalizePolicy(policy);
     const connection = getPluginConnection();
-    await connection.request("apply_advertising_policy", { policy });
+    await connection.request("apply_advertising_policy", { policy: normalizedPolicy });
   },
 };
+
+function normalizePolicy(policy: unknown): AdvertisingPolicy {
+  if (policy === null || typeof policy !== "object" || Array.isArray(policy)) {
+    throw new PluginCoreError("INVALID_ARGUMENT", "Advertising policy must be an object");
+  }
+  const record = policy as Record<string, unknown>;
+  const unknownFields = Object.keys(record).filter(
+    (field) => !ADVERTISING_POLICY_FIELDS.has(field),
+  );
+  if (unknownFields.length > 0) {
+    throw new PluginCoreError(
+      "INVALID_ARGUMENT",
+      `Unsupported advertising policy field(s): ${unknownFields.join(", ")}`,
+    );
+  }
+  if (record.preset !== "idle" && record.preset !== "none") {
+    throw new PluginCoreError(
+      "INVALID_ARGUMENT",
+      `Unsupported advertising preset: ${String(record.preset)}`,
+    );
+  }
+  if (
+    record.restartDelayMs !== undefined &&
+    (typeof record.restartDelayMs !== "number" ||
+      !Number.isInteger(record.restartDelayMs) ||
+      record.restartDelayMs < 0)
+  ) {
+    throw new PluginCoreError(
+      "INVALID_ARGUMENT",
+      "restartDelayMs must be a non-negative integer",
+    );
+  }
+  return record.restartDelayMs === undefined
+    ? { preset: record.preset }
+    : { preset: record.preset, restartDelayMs: record.restartDelayMs };
+}

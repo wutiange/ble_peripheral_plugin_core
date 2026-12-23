@@ -10,7 +10,7 @@
 ## 安装
 
 ```bash
-npm install "git+https://github.com/wutiange/ble_peripheral_plugin_core.git#v0.4.3"
+npm install "git+https://github.com/wutiange/ble_peripheral_plugin_core.git#v0.5.0"
 ```
 
 ## 生成 GATT API
@@ -52,11 +52,26 @@ const unsubscribe = gatt.command.onWrite((event) => {
 - `INDICATE`：`indicate()`、`indicatePackets()`、`onSubscriptionChanged()`、
   `onNotificationSent()`
 
+生成声明中的 `capabilities` 必须与 `properties` 位完全一致。`createGattClient`
+会在创建时校验；能力不一致、重复的 `key` 或 UUID、非法定义都会抛出
+`INVALID_CONTRACT`，不会静默忽略。
+
 包方法会将一个有序帧提交到 Android 通知队列。应用特定的分帧头仍由插件负责；
 `plugin-core` 不会盲目拆分任意负载。
 
 运行时还会根据当前 Profile 校验每次操作，并对不支持的操作返回
 `UNSUPPORTED_OPERATION`。
+
+## 特征值编解码
+
+`encodeCharacteristicValue` 和 `decodeCharacteristicValue` 支持 `bytes`、`bool`、
+`utf8`、`json` 以及固定宽度的整数和浮点 codec。
+
+- `bool` 编码为 0 或 1，解码只接受 0 或 1；`bool` 及固定宽度数字 codec 只接受
+  精确字节数，多一个或少一个字节都会抛出 `INVALID_CODEC`。
+- `utf8` 和 `json` 使用严格 UTF-8 解码；非法 UTF-8 或非法 JSON 会抛出
+  `INVALID_CODEC`。
+- `bytes` 按原样复制任意长度的数据。
 
 ## 广播策略
 
@@ -75,6 +90,10 @@ await advertising.start();
 await advertising.stop();
 await advertising.apply(IDLE_ADVERTISING_POLICY);
 ```
+
+`AdvertisingPolicy` 只包含 `preset`（`"idle"` 或 `"none"`）和可选的
+`restartDelayMs`（非负整数）。传入未知字段、非法 preset 或负数延迟会在发送给宿主前
+抛出 `INVALID_ARGUMENT`。`restartDelayMs` 未指定时，宿主使用 500 ms。
 
 `preset: "idle"` 表示：激活后开始广播、Central 连接期间停止、断开后重新开始。
 未配置策略时，激活不会自动广播；插件必须调用 `advertising.start()`。
@@ -127,7 +146,7 @@ npx @ble-peripheral/plugin-core package
 ```
 
 该命令生成 `<插件目录名>.zip`，其中包含 `plugin.json`、`profile.json`、
-`README.md`、构建后的 `web/` 资源和 `SHA256SUMS`。可选参数：
+`README.md`、可选的 `README.en.md`、构建后的 `web/` 资源和 `SHA256SUMS`。可选参数：
 
 ```bash
 npx @ble-peripheral/plugin-core package --output custom-name.zip
@@ -137,6 +156,10 @@ npx @ble-peripheral/plugin-core package --use-repository-version
 `--use-repository-version` 读取最近祖先目录的 `version.json`，将 ZIP 中的 manifest
 版本设为其中的 `version`，并检查 `pluginCoreVersion` 是否与已安装的 `plugin-core`
 包版本一致。不使用时，`plugin.json.version` 必须与 `package.json.version` 一致。
+
+打包前会校验包版本、manifest 的 id 与 runtime 元数据、`runtime.entry` 对应的
+非空构建文件、JSON 对象形式的 `profile.json`，以及必需的 `README.md` 和
+`dist/plugin.js`。可选 `README.en.md` 存在时也会进入压缩包并写入 `SHA256SUMS`。
 
 ## 连接上下文
 
