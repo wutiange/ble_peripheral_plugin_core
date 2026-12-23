@@ -1,37 +1,36 @@
+[简体中文](README.md) | [English](README.en.md)
+
 # @ble-peripheral/plugin-core
 
-Shared runtime support for BLE peripheral web plugins. The WebUI owns the WebSocket and
-installs a `PluginContext`; generated GATT singletons use that context. Plugin
-pages call characteristic methods directly.
+用于 BLE 外设 Web 插件的共享运行时支持。WebUI 持有 WebSocket 并安装
+`PluginContext`；生成的 GATT 单例通过该上下文复用连接。插件页面直接调用特征方法。
 
-Plugins record the version they were built with in
-`plugin.json.runtime.pluginCoreVersion`.
+插件在 `plugin.json.runtime.pluginCoreVersion` 中记录构建时使用的版本。
 
-## Install
+## 安装
 
 ```bash
 npm install "git+https://github.com/wutiange/ble_peripheral_plugin_core.git#v0.4.3"
 ```
 
-## Generated GATT API
+## 生成 GATT API
 
-`profile.json` is the source of truth. Generate the characteristic singleton:
+`profile.json` 是唯一数据源。生成特征单例：
 
 ```bash
 npx @ble-peripheral/plugin-core generate-gatt profile.json src/generated/gatt.ts
 ```
 
-The legacy `npx generate-ble-gatt ...` bin remains available for existing
-scripts, but new projects should use the package-qualified command.
+旧命令 `npx generate-ble-gatt ...` 仍然可用，但新项目应使用包名限定的命令。
 
-The generated file contains a class and a singleton:
+生成文件包含一个类和一个单例：
 
 ```ts
 // generated/gatt.ts
 export const gatt = new GeneratedGatt();
 ```
 
-Use it directly from the React page:
+在 React 页面中直接使用：
 
 ```tsx
 import { gatt } from "./generated/gatt";
@@ -44,31 +43,30 @@ const unsubscribe = gatt.command.onWrite((event) => {
 });
 ```
 
-Method availability is generated from the profile's `properties` bits:
+根据 Profile 的 `properties` 位生成可用方法：
 
-- `READ`: `getValue()` and `setValue()`
-- `WRITE` / `WRITE_NO_RESPONSE`: `onWrite()`
-- `NOTIFY`: `notify()`, `notifyPackets()`, `onSubscriptionChanged()`,
+- `READ`：`getValue()` 和 `setValue()`
+- `WRITE` / `WRITE_NO_RESPONSE`：`onWrite()`
+- `NOTIFY`：`notify()`、`notifyPackets()`、`onSubscriptionChanged()`、
   `onNotificationSent()`
-- `INDICATE`: `indicate()`, `indicatePackets()`, `onSubscriptionChanged()`,
+- `INDICATE`：`indicate()`、`indicatePackets()`、`onSubscriptionChanged()`、
   `onNotificationSent()`
 
-Packet methods submit one ordered frame to the Android notification queue.
-Plugins remain responsible for adding any application-specific framing headers;
-`plugin-core` does not split arbitrary payloads blindly.
+包方法会将一个有序帧提交到 Android 通知队列。应用特定的分帧头仍由插件负责；
+`plugin-core` 不会盲目拆分任意负载。
 
-The runtime also validates every operation against the active profile and
-rejects unsupported operations with `UNSUPPORTED_OPERATION`.
+运行时还会根据当前 Profile 校验每次操作，并对不支持的操作返回
+`UNSUPPORTED_OPERATION`。
 
-## Advertising policy
+## 广播策略
 
-`profile.json` can opt into automatic idle advertising:
+`profile.json` 可以启用自动空闲广播：
 
 ```json
 "advertisingPolicy": { "preset": "idle" }
 ```
 
-`plugin-core` exports the matching preset:
+`plugin-core` 导出对应预设：
 
 ```ts
 import { IDLE_ADVERTISING_POLICY, advertising } from "@ble-peripheral/plugin-core";
@@ -78,38 +76,33 @@ await advertising.stop();
 await advertising.apply(IDLE_ADVERTISING_POLICY);
 ```
 
-`preset: "idle"` means: start after activation, stop while a central is
-connected, and restart after disconnect. If no policy is configured, activation
-does not automatically advertise; the plugin must call `advertising.start()`.
+`preset: "idle"` 表示：激活后开始广播、Central 连接期间停止、断开后重新开始。
+未配置策略时，激活不会自动广播；插件必须调用 `advertising.start()`。
 
-The PluginContext snapshot exposes the native advertising state:
+`PluginContext` 快照暴露原生广播状态：
 
 ```ts
 const advertising = getPluginContext().getSnapshot().advertising; // boolean | null
 ```
 
-## Dynamic peripheral profile
+## 动态外设 Profile
 
-Plugins can read the Profile currently applied by the native host, modify it,
-and atomically request a restart with rollback:
+插件可以读取原生宿主当前应用的 Profile，修改后请求原子重启并支持回滚：
 
 ```ts
 import { peripheral } from "@ble-peripheral/plugin-core";
 
 const profile = await peripheral.getProfile();
-const nextProfile = { ...profile, deviceName: "SmartChair_9999" };
+const nextProfile = { ...profile, deviceName: "Example_9999" };
 const appliedProfile = await peripheral.reconfigure(nextProfile);
 ```
 
-The native host always uses the active plugin's identity and manifest version;
-plugins cannot replace `id`, `name`, or `version` through this API. Dynamic
-overrides last for the current activation. A failed restart restores the
-previous Profile when possible.
+原生宿主始终使用当前激活插件的 `id`、`name` 和 manifest 版本；插件不能通过该 API
+替换它们。动态覆盖仅在当前激活周期内生效；重启失败时会在可能的情况下恢复旧 Profile。
 
-## Plugin lifecycle
+## 插件生命周期
 
-The example plugin exports only the page plus optional `initialize` and `dispose`
-hooks:
+插件入口导出页面组件以及可选的 `initialize` 和 `dispose`：
 
 ```ts
 export { default } from "./App";
@@ -121,65 +114,60 @@ export function dispose() {
 }
 ```
 
-The WebUI creates a `PluginContext`, installs it before importing the plugin, and
-keeps it alive while the plugin is active. Closing the plugin page does not stop
-the plugin runtime.
+WebUI 在导入插件前创建并安装 `PluginContext`，并在插件激活期间保持其存活。
+关闭插件页面不会停止插件运行时。
 
-## Package a plugin
+## 打包插件
 
-Build the plugin first, then run the CLI from its directory:
+先构建插件，然后在插件目录执行：
 
 ```bash
 npm run build
 npx @ble-peripheral/plugin-core package
 ```
 
-The command creates `<plugin-directory-name>.zip` containing `plugin.json`,
-`profile.json`, `README.md`, the built `web/` assets, and `SHA256SUMS`. Optional
-arguments:
+该命令生成 `<插件目录名>.zip`，其中包含 `plugin.json`、`profile.json`、
+`README.md`、构建后的 `web/` 资源和 `SHA256SUMS`。可选参数：
 
 ```bash
 npx @ble-peripheral/plugin-core package --output custom-name.zip
 npx @ble-peripheral/plugin-core package --use-repository-version
 ```
 
-`--use-repository-version` reads the nearest ancestor `version.json`, sets the
-ZIP manifest version to its `version`, and verifies its `pluginCoreVersion`
-matches the installed `plugin-core` package. Without it, `plugin.json.version`
-must match `package.json.version`.
+`--use-repository-version` 读取最近祖先目录的 `version.json`，将 ZIP 中的 manifest
+版本设为其中的 `version`，并检查 `pluginCoreVersion` 是否与已安装的 `plugin-core`
+包版本一致。不使用时，`plugin.json.version` 必须与 `package.json.version` 一致。
 
-## Connection context
+## 连接上下文
 
-The generated singleton gets the WebUI-owned connection from:
+生成的单例通过以下 API 获取 WebUI 持有的连接：
 
 ```ts
 import { getPluginConnection } from "@ble-peripheral/plugin-core";
 ```
 
-`PluginClientConnection` provides requests, event subscription, control-state
-subscription, and the active WebUI theme. It is not a WebSocket and plugins must
-not create their own socket.
+`PluginClientConnection` 提供请求、事件订阅、控制状态订阅和当前 WebUI 主题。
+它不是 WebSocket，插件不得自行创建连接。
 
-The runtime snapshot also exposes the negotiated MTU:
+运行时快照还暴露协商后的 MTU：
 
 ```ts
 const mtu = getPluginContext().getSnapshot().mtu ?? 23;
 const maxPayload = mtu - 3 - 5; // ATT payload - protocol frame header
 ```
 
-`mtu` is `null` while no central is connected and updates on `mtu_changed`.
+Central 未连接时 `mtu` 为 `null`，并在 `mtu_changed` 时更新。
 
-The runtime snapshot also exposes the active WebUI theme:
+运行时快照还暴露当前 WebUI 主题：
 
 ```tsx
 const theme = getPluginContext().getSnapshot().theme; // "light" | "dark"
 ```
 
-`theme` updates through the same external-store subscription used for connection
-state, so plugins can apply it to their own `data-theme` attribute or CSS
-variables without creating another communication channel.
+`theme` 通过同一个外部存储订阅机制更新，因此插件可以将其应用到自己的
+`data-theme` 属性或 CSS 变量，而无需创建新的通信通道。
 
-## Development
+## 开发
 
 ```bash
 npm install
@@ -187,7 +175,6 @@ npm run check
 npm test
 ```
 
-`dist/` is checked in so GitHub dependencies can load the compiled runtime and
-type declarations directly. Run `npm test` after changing `src/`.
-See the [example web plugin](https://github.com/wutiange/ble_peripheral_sim/tree/main/plugins/example_web_plugin)
-for a complete consumer.
+`dist/` 已提交，以便 GitHub 依赖可以直接加载编译后的运行时和类型声明。修改
+`src/` 后请运行 `npm test`。完整使用示例参见
+[示例 Web 插件](https://github.com/wutiange/ble_peripheral_sim/tree/main/plugins/example_web_plugin)。

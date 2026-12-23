@@ -1,5 +1,10 @@
 # @ble-peripheral/plugin-core Guidelines
 
+## Documentation Language / 文档语言
+
+- Git commit messages use a Conventional Commit prefix and a Chinese description. / Git 提交说明使用 Conventional Commit 前缀加中文描述。
+- README files are bilingual: `README.md` is Chinese and `README.en.md` is English. Keep both in sync. / README 使用中英文双版本：`README.md` 为中文，`README.en.md` 为英文，修改时需同步。
+
 ## Scope
 
 This repository publishes the shared runtime and CLI used by BLE peripheral web
